@@ -32,7 +32,21 @@ def _curve_from_args(name: str):
         raise SystemExit(f"error: {error}")
 
 
-def cmd_curves(_: argparse.Namespace) -> int:
+def cmd_curves(args: argparse.Namespace) -> int:
+    if args.json:
+        print(
+            json.dumps(
+                [
+                    {
+                        "name": name,
+                        "field_bits": curve.p.bit_length(),
+                        "order_bits": 0 if curve.n is None else curve.n.bit_length(),
+                    }
+                    for name, curve in sorted(NAMED.items())
+                ]
+            )
+        )
+        return 0
     for name, curve in sorted(NAMED.items()):
         order_bits = 0 if curve.n is None else curve.n.bit_length()
         print(f"{name:10s} p has {curve.p.bit_length():3d} bits, n has {order_bits:3d} bits")
@@ -118,13 +132,13 @@ def cmd_attack(args: argparse.Namespace) -> int:
 def cmd_bench(args: argparse.Namespace) -> int:
     from benchmarks.bench import main as bench_main
 
-    return bench_main(quick=args.quick)
+    return bench_main(quick=args.quick, json_output=args.json)
 
 
 def cmd_verify(args: argparse.Namespace) -> int:
     from benchmarks.verify import main as verify_main
 
-    return verify_main(instances=args.instances)
+    return verify_main(instances=args.instances, json_output=args.json)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -132,6 +146,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
 
     curves = sub.add_parser("curves", help="list the named curves")
+    curves.add_argument("--json", action="store_true")
     curves.set_defaults(func=cmd_curves)
 
     mul = sub.add_parser("mul", help="multiply a point by a scalar")
@@ -162,10 +177,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     bench = sub.add_parser("bench", help="regenerate docs/benchmarks.md")
     bench.add_argument("--quick", action="store_true")
+    bench.add_argument("--json", action="store_true")
     bench.set_defaults(func=cmd_bench)
 
     verify = sub.add_parser("verify", help="cross-check the algorithms and attacks")
     verify.add_argument("--instances", type=int, default=50)
+    verify.add_argument("--json", action="store_true")
     verify.set_defaults(func=cmd_verify)
     return parser
 

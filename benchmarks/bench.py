@@ -11,6 +11,7 @@ runs on this machine and will differ on yours.
 from __future__ import annotations
 
 import argparse
+import json
 import platform
 import random
 import statistics
@@ -139,16 +140,51 @@ def smooth_rows(bits_list: Sequence[int]) -> list[tuple[int, int, int, float]]:
     return rows
 
 
-def render(quick: bool) -> str:
+def collect_rows(quick: bool) -> dict:
+    """Benchmark rows as plain data, before they are rendered as markdown."""
     repeats = 3 if quick else 7
     bits_list = [16, 20] if quick else [16, 20, 24, 28, 32]
     smooth_bits = [40, 60] if quick else [40, 60, 80, 100]
     keys = 2 if quick else 5
+    return {
+        "scalar_multiplication": [
+            {"curve": c, "method": m, "operations": o, "seconds": s}
+            for c, m, o, s in scalar_multiplication_rows(repeats)
+        ],
+        "table_builds": [
+            {"curve": c, "entries": e, "operations": o, "seconds": s}
+            for c, e, o, s in table_build_rows()
+        ],
+        "attacks": [
+            {"order_bits": b, "attack": a, "operations": o, "seconds": s, "sqrt_n": r}
+            for b, a, o, s, r in attack_rows(bits_list, keys)
+        ],
+        "smooth_orders": [
+            {"order_bits": b, "largest_prime_factor": f, "operations": o, "seconds": s}
+            for b, f, o, s in smooth_rows(smooth_bits)
+        ],
+        "repeats": repeats,
+    }
 
-    scalar = scalar_multiplication_rows(repeats)
-    builds = table_build_rows()
-    attacks = attack_rows(bits_list, keys)
-    smooth = smooth_rows(smooth_bits)
+
+def render(quick: bool, rows: dict | None = None) -> str:
+    rows = collect_rows(quick) if rows is None else rows
+    repeats = rows["repeats"]
+    scalar = [
+        (r["curve"], r["method"], r["operations"], r["seconds"])
+        for r in rows["scalar_multiplication"]
+    ]
+    builds = [
+        (r["curve"], r["entries"], r["operations"], r["seconds"]) for r in rows["table_builds"]
+    ]
+    attacks = [
+        (r["order_bits"], r["attack"], r["operations"], r["seconds"], r["sqrt_n"])
+        for r in rows["attacks"]
+    ]
+    smooth = [
+        (r["order_bits"], r["largest_prime_factor"], r["operations"], r["seconds"])
+        for r in rows["smooth_orders"]
+    ]
 
     machine = f"{platform.platform()}, {platform.machine()}, Python {platform.python_version()}"
     lines: list[str] = []
@@ -246,7 +282,10 @@ def render(quick: bool) -> str:
     return "\n".join(lines)
 
 
-def main(quick: bool = False) -> int:
+def main(quick: bool = False, json_output: bool = False) -> int:
+    if json_output:
+        print(json.dumps(collect_rows(quick)))
+        return 0
     text = render(quick)
     target = ROOT / "docs" / "benchmarks.md"
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -265,5 +304,6 @@ def main(quick: bool = False) -> int:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Regenerate docs/benchmarks.md")
     parser.add_argument("--quick", action="store_true")
+    parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
-    raise SystemExit(main(quick=args.quick))
+    raise SystemExit(main(quick=args.quick, json_output=args.json))
