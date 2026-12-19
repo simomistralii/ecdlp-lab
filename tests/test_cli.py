@@ -41,3 +41,40 @@ def test_attack_command(capsys):
 def test_attack_refuses_a_256_bit_curve():
     with pytest.raises(ValueError):
         main(["attack", "--curve", "secp256k1", "--k", "1"])
+
+
+def test_curves_command_json(capsys):
+    assert main(["curves", "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    by_name = {row["name"]: row for row in payload}
+    assert by_name["secp256k1"]["field_bits"] == 256
+    assert by_name["secp256k1"]["order_bits"] == 256
+    assert by_name["P-256"]["field_bits"] == 256
+
+
+def test_verify_command_json(capsys):
+    assert main(["verify", "--instances", "1", "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload == {"ok": True, "failures": []}
+
+
+def test_bench_command_json(capsys, monkeypatch):
+    import benchmarks.bench as bench
+
+    monkeypatch.setattr(
+        bench,
+        "collect_rows",
+        lambda quick: {
+            "scalar_multiplication": [
+                {"curve": "secp256k1", "method": "wnaf", "operations": 301, "seconds": 0.001}
+            ],
+            "table_builds": [],
+            "attacks": [],
+            "smooth_orders": [],
+            "repeats": 3,
+        },
+    )
+    assert main(["bench", "--quick", "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["scalar_multiplication"][0]["method"] == "wnaf"
+    assert payload["repeats"] == 3
