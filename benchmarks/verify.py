@@ -10,6 +10,9 @@ not check out, or an encoding round trip breaks. CI runs it.
 from __future__ import annotations
 
 import argparse
+import contextlib
+import io
+import json
 import random
 import sys
 from pathlib import Path
@@ -145,23 +148,29 @@ def check_encoding(instances: int) -> None:
             )
 
 
-def check_cli() -> None:
+def check_cli(json_output: bool = False) -> None:
     from ecdlp.cli import main as cli_main
 
-    check(cli_main(["mul", "--curve", "secp256k1", "--k", "0x2", "--json"]) == 0, "cli: mul failed")
-    check(
-        cli_main(["attack", "--curve", "toy-16", "--k", "1234", "--json"]) == 0,
-        "cli: attack failed",
-    )
+    sink = io.StringIO() if json_output else sys.stdout
+    with contextlib.redirect_stdout(sink):
+        mul_ok = cli_main(["mul", "--curve", "secp256k1", "--k", "0x2", "--json"]) == 0
+        attack_ok = cli_main(["attack", "--curve", "toy-16", "--k", "1234", "--json"]) == 0
+    check(mul_ok, "cli: mul failed")
+    check(attack_ok, "cli: attack failed")
 
 
-def main(instances: int = 50) -> int:
-    print(f"verifying with {instances} instances per check")
+def main(instances: int = 50, json_output: bool = False) -> int:
+    failures.clear()
+    if not json_output:
+        print(f"verifying with {instances} instances per check")
     check_curves()
     check_methods(instances)
     check_attacks(max(3, instances // 10))
     check_encoding(instances)
-    check_cli()
+    check_cli(json_output)
+    if json_output:
+        print(json.dumps({"ok": not failures, "failures": failures}))
+        return 1 if failures else 0
     if failures:
         print(f"FAILED with {len(failures)} problem(s):")
         for message in failures[:20]:
@@ -177,5 +186,6 @@ def main(instances: int = 50) -> int:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Cross-check the lab")
     parser.add_argument("--instances", type=int, default=50)
+    parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
-    raise SystemExit(main(instances=args.instances))
+    raise SystemExit(main(instances=args.instances, json_output=args.json))
