@@ -216,6 +216,9 @@ def check_cli() -> None:
 
 
 def main(instances: int = 50) -> int:
+    # Start clean, so a second run in the same process cannot report the first
+    # run's failures, or pass because an earlier run left the list empty.
+    failures.clear()
     print(f"verifying with {instances} instances per check")
     check_curves()
     check_methods(instances)

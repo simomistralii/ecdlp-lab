@@ -29,3 +29,17 @@ jobs:
         run: |
           python -m build
           python -m twine check dist/*
+      - name: Install the wheel in a clean environment and run it
+        run: |
+          python -m venv "$RUNNER_TEMP/wheel-env"
+          "$RUNNER_TEMP/wheel-env/bin/pip" install "$GITHUB_WORKSPACE"/dist/*.whl
+          cd "$RUNNER_TEMP"
+          bin="$RUNNER_TEMP/wheel-env/bin"
+          "$bin/ecdlp" curves
+          "$bin/ecdlp" mul --curve secp256k1 --k 0x2 --method glv --compressed
+          "$bin/ecdlp" attack --curve toy-20 --k 4242 --method mov
+          "$bin/python" -m ecdlp pair --curve toy-16 --a 3 --b 5
+          # verify needs benchmarks/, which a wheel does not ship: a message, not a traceback.
+          if "$bin/ecdlp" verify 2> verify.err; then exit 1; fi
+          grep -q "source repository" verify.err
+          ! grep -q Traceback verify.err

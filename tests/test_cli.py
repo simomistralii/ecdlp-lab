@@ -72,3 +72,55 @@ def test_pair_shows_bilinearity(capsys):
 def test_pair_refuses_an_ordinary_curve():
     with pytest.raises(SystemExit, match="ordinary curve"):
         main(["pair", "--curve", "secp256k1"])
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["mul", "--k", "twelve"],
+        ["attack", "--curve", "toy-16", "--k", "0xZZ"],
+        ["pair", "--curve", "toy-16", "--b", "1.5"],
+    ],
+)
+def test_a_scalar_that_is_not_an_integer_is_an_error_message(argv):
+    with pytest.raises(SystemExit, match="is not an integer"):
+        main(argv)
+
+
+def test_fixed_base_width_out_of_range_is_an_error_message():
+    with pytest.raises(SystemExit, match="width must be"):
+        main(["mul", "--k", "5", "--method", "fixed-base", "--width", "1"])
+
+
+def test_attack_reduces_a_key_modulo_the_order(capsys):
+    from ecdlp.curves import get
+
+    order = get("toy-16").n
+    assert order is not None
+    assert main(["attack", "--curve", "toy-16", "--k", str(order + 7), "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["k"] == payload["true_k"] == 7
+
+
+def test_pair_refuses_a_composite_order():
+    with pytest.raises(SystemExit, match="composite subgroup order"):
+        main(["pair", "--curve", "smooth-20"])
+
+
+def test_verify_rejects_zero_instances():
+    with pytest.raises(SystemExit, match="at least 1"):
+        main(["verify", "--instances", "0"])
+
+
+def test_verify_and_bench_explain_a_missing_checkout(monkeypatch):
+    from ecdlp import cli
+
+    monkeypatch.setattr(cli, "__file__", "/nonexistent/site-packages/ecdlp/cli.py")
+    for argv in (["verify"], ["bench", "--quick"]):
+        with pytest.raises(SystemExit, match="source repository"):
+            main(argv)
+
+
+def test_verify_runs_in_process(capsys):
+    assert main(["verify", "--instances", "2"]) == 0
+    assert "all checks passed" in capsys.readouterr().out

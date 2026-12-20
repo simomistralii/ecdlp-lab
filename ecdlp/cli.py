@@ -13,20 +13,29 @@ python -m ecdlp verify --instances 20
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import random
 import sys
 import time
+from pathlib import Path
+from types import ModuleType
 
 from .attacks import solve
 from .curves import NAMED, get
 from .encoding import encode_compressed, point_to_hex
+from .field import is_prime
 from .glv import NoEndomorphism
 from .scalar_mul import METHODS, FixedBaseTable, OpCounter
 
 
 def _parse_int(text: str) -> int:
-    return int(text, 0)
+    try:
+        return int(text, 0)
+    except ValueError:
+        raise SystemExit(
+            f"error: {text!r} is not an integer; write it in decimal or as 0x-hex"
+        ) from None
 
 
 def _curve_from_args(name: str):
@@ -57,7 +66,10 @@ def cmd_mul(args: argparse.Namespace) -> int:
     k = _parse_int(args.k)
     table = None
     if args.method == "fixed-base":
-        table = FixedBaseTable(curve, base, width=args.width)
+        try:
+            table = FixedBaseTable(curve, base, width=args.width)
+        except ValueError as error:
+            raise SystemExit(f"error: {error}") from error
     counter = OpCounter()
     started = time.perf_counter()
     try:
@@ -98,7 +110,10 @@ def cmd_attack(args: argparse.Namespace) -> int:
     if n is None:
         raise SystemExit("error: this curve has no known order, so no answer could be verified")
     rng = random.Random(args.seed)
-    k = _parse_int(args.k) if args.k else rng.randrange(1, n)
+    # The key is only defined modulo the order of P, so a key given outside
+    # [0, n) is the same key as its residue, and that residue is what an attack
+    # can recover and what success is measured against.
+    k = _parse_int(args.k) % n if args.k else rng.randrange(1, n)
     target = curve.mul(k, curve.g)
     try:
         result = solve(curve, curve.g, target, n, method=args.method, seed=args.seed)
@@ -143,6 +158,11 @@ def cmd_pair(args: argparse.Namespace) -> int:
         )
     if curve.g is None or curve.n is None:
         raise SystemExit("error: this curve has no generator or no known order")
+    if not is_prime(curve.n):
+        raise SystemExit(
+            f"error: {curve.name} has a composite subgroup order, and the pairing here "
+            "needs a prime one. Try a toy-N curve."
+        )
     rng = random.Random(args.seed)
     a = _parse_int(args.a) if args.a else rng.randrange(1, curve.n)
     b = _parse_int(args.b) if args.b else rng.randrange(1, curve.n)
@@ -185,16 +205,43 @@ def _pow_fp2(value, exponent: int, p: int):
     return fp2_pow(value, exponent, p)
 
 
-def cmd_bench(args: argparse.Namespace) -> int:
-    from benchmarks.bench import main as bench_main
+def _load_script(name: str) -> ModuleType:
+    """Load benchmarks/<name>.py from the source checkout this package lives in.
 
-    return bench_main(quick=args.quick)
+    The scripts are not part of the installed package, and importing them as
+    ``benchmarks.<name>`` only works when the current directory happens to be
+    the repository root. Loading them by path works from any directory in a
+    checkout or an editable install, and a wheel gets a clear message instead
+    of a traceback.
+    """
+    root = Path(__file__).resolve().parents[1]
+    path = root / "benchmarks" / f"{name}.py"
+    # In a wheel install, root is site-packages, where an unrelated package
+    # could own a "benchmarks" directory. Only run the script from a checkout.
+    project = root / "pyproject.toml"
+    is_checkout = project.is_file() and 'name = "ecdlp-lab"' in project.read_text()
+    if not (is_checkout and path.is_file()):
+        raise SystemExit(
+            f"error: `ecdlp {name}` runs benchmarks/{name}.py, which ships with the "
+            "source repository, not with the installed package. Clone "
+            "https://github.com/simomistralii/ecdlp-lab and run it there."
+        )
+    spec = importlib.util.spec_from_file_location(f"_ecdlp_benchmarks_{name}", path)
+    if spec is None or spec.loader is None:  # pragma: no cover - a .py file always has one
+        raise SystemExit(f"error: could not load {path}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def cmd_bench(args: argparse.Namespace) -> int:
+    return int(_load_script("bench").main(quick=args.quick))
 
 
 def cmd_verify(args: argparse.Namespace) -> int:
-    from benchmarks.verify import main as verify_main
-
-    return verify_main(instances=args.instances)
+    if args.instances < 1:
+        raise SystemExit("error: --instances must be at least 1")
+    return int(_load_script("verify").main(instances=args.instances))
 
 
 def build_parser() -> argparse.ArgumentParser:

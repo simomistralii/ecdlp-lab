@@ -2,6 +2,21 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- End-to-end tests (`tests/test_e2e.py`) that run `python -m ecdlp` and the `ecdlp` console script as separate processes from outside the repository: every multiplication method, every attack, the pairing, the verifier, the benchmark generator (on a copy, so the real `docs/` are never touched), every documented README example, and a table of bad inputs that must end in one `error:` line rather than a traceback. CI now also installs the built wheel in a clean environment and runs the CLI from it.
+
+### Fixed
+
+- `ecdlp verify` and `ecdlp bench` crashed with `ModuleNotFoundError` unless they were run from the repository root, and always in an installed wheel. They now load `benchmarks/` from the checkout the package lives in, from any directory, and say plainly that they need a clone when it is not there.
+- A scalar that is not an integer (`--k twelve`) and a `--width` outside 2 to 16 ended in a traceback; both are now error messages.
+- `ecdlp attack --k` with a key at or above the subgroup order reported a failure, exit code 1, after recovering the right key: the key is now taken modulo the order, which is the only key an attack can return.
+- `ecdlp pair` on a `smooth-N` curve failed with an obscure Miller-loop message; it now says that the pairing needs a prime subgroup order.
+- `benchmarks/verify.py` kept failures from an earlier `main()` call in the same process. It now starts each run clean.
+- The README usage block said 301 and 168 group operations for its scalar; the counts for that scalar are 294 and 170, and a test now checks them.
+
 ## [0.2.0] - 2026-12-20
 
 ### Added

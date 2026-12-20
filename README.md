@@ -213,10 +213,10 @@ Being precise about the limits is the point of the repo, so:
 from ecdlp import SECP256K1, FixedBaseTable, bsgs, mov, toy_curve
 
 k = 0x9F2B1C7D4E6A8B0C3D5E7F9012345678ABCDEF0123456789ABCDEF0123456789
-Q = SECP256K1.mul(k, SECP256K1.g)              # Q = k * P, 301 group operations
+Q = SECP256K1.mul(k, SECP256K1.g)              # Q = k * P, 294 group operations
 print(hex(Q[0]))
 
-assert SECP256K1.mul(k, SECP256K1.g, method="glv") == Q    # 168 operations
+assert SECP256K1.mul(k, SECP256K1.g, method="glv") == Q    # 170 operations
 
 table = FixedBaseTable(SECP256K1, SECP256K1.g, width=8)
 assert table.mul(k) == Q                       # 32 operations, after one table build
@@ -236,8 +236,8 @@ python -m ecdlp mul --curve secp256k1 --k 0x2 --method glv
 python -m ecdlp attack --curve toy-24 --k 987654
 python -m ecdlp attack --curve toy-24 --method mov
 python -m ecdlp pair --curve toy-20          # show that the pairing is bilinear
-python -m ecdlp bench --quick
-python -m ecdlp verify --instances 50
+python -m ecdlp bench --quick               # needs a clone: it rewrites docs/
+python -m ecdlp verify --instances 50       # needs a clone: it runs benchmarks/verify.py
 ```
 
 ## Tests and benchmarks
