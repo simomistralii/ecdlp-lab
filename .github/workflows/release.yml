@@ -1,7 +1,11 @@
 name: release
 
-# Publishes to PyPI when a version tag is pushed, using trusted publishing:
-# no API token is stored in this repository.
+# Publishes to PyPI when a version tag is pushed.
+#
+# The upload authenticates with the repository secret PYPI_API_TOKEN, a PyPI API
+# token scoped to the ecdlp-lab project. The secret is referenced only here, in
+# the publish step's env, and never printed: twine reads it from the environment
+# and the log shows only the upload result.
 on:
   push:
     tags: ["v*"]
@@ -30,10 +34,18 @@ jobs:
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
-      id-token: write
+      contents: read
     steps:
       - uses: actions/download-artifact@v8
         with:
           name: dist
           path: dist/
-      - uses: pypa/gh-action-pypi-publish@release/v1
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install twine
+      - name: Publish to PyPI
+        env:
+          TWINE_USERNAME: __token__
+          TWINE_PASSWORD: ${{ secrets.PYPI_API_TOKEN }}
+        run: python -m twine upload --skip-existing dist/*
