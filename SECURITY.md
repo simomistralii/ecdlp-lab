@@ -29,8 +29,7 @@ branch.
 Please use GitHub's private reporting: open the repository's **Security** tab and choose
 **Report a vulnerability**. That opens a private advisory visible only to the maintainers.
 Use it rather than a public issue for anything that should not be read by everyone before
-it is fixed. If that button is not shown, email **iamsimoka@gmail.com** with the subject
-`[security] ecdlp-lab`.
+it is fixed. That button is the only reporting channel: there is no security email address.
 
 What to include:
 
