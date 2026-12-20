@@ -29,7 +29,8 @@ branch.
 Please use GitHub's private reporting: open the repository's **Security** tab and choose
 **Report a vulnerability**. That opens a private advisory visible only to the maintainers.
 Use it rather than a public issue for anything that should not be read by everyone before
-it is fixed.
+it is fixed. If that button is not shown, email **iamsimoka@gmail.com** with the subject
+`[security] ecdlp-lab`.
 
 What to include:
 
@@ -38,8 +39,9 @@ What to include:
 - the shortest script that shows it;
 - what you expected instead.
 
-Expect an acknowledgement within 7 days and an assessment within 30. Fixes land on `main`
-and are noted in [CHANGELOG.md](CHANGELOG.md).
+The goal is an acknowledgement within 7 days and an assessment within 30. Fixes land on `main`
+and are noted in [CHANGELOG.md](CHANGELOG.md). The [shared security policy](https://github.com/simomistralii/.github/blob/main/SECURITY.md)
+says how advisories and disclosure are handled.
 
 ## What counts, and what does not
 
