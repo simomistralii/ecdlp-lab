@@ -1,0 +1,54 @@
+site_name: ecdlp-lab
+site_description: >-
+  Elliptic curve scalar multiplication and the discrete logarithm problem,
+  measured on curves small enough for an attack to finish.
+site_url: https://simomistralii.github.io/ecdlp-lab/
+repo_url: https://github.com/simomistralii/ecdlp-lab
+repo_name: simomistralii/ecdlp-lab
+edit_uri: edit/main/docs/
+
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+    - content.action.edit
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+
+nav:
+  - Overview: index.md
+  - How the algorithms work: algorithms.md
+  - Benchmarks: benchmarks.md
+  - Security: security.md
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/simomistralii/ecdlp-lab

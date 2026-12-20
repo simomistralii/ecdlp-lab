@@ -12,6 +12,12 @@ numbers scale as they do, and why a 256-bit curve is out of reach:
 For a 256-bit prime-order curve sqrt(n) is about 2^128 operations. This module
 does not attempt that and does not claim to. See docs/security.md.
 
+:func:`mov` is the exception: it is not generic. It uses a bilinear pairing to
+move the problem off the curve and into a finite field, so it works only on the
+curves that have a small embedding degree - the supersingular toy curves here,
+and not secp256k1 or P-256. It is the demonstration that a curve can be the
+right size and still be the wrong curve.
+
 Every function returns an :class:`AttackResult`, and every recovered k is
 checked by recomputing k * P before it is reported. A wrong answer is reported
 as a failure, not as a result.
@@ -29,7 +35,13 @@ from .field import factorize, inv_mod, isqrt
 
 @dataclass
 class AttackResult:
-    """One attack run: what was tried, what it cost, and whether it checked out."""
+    """One attack run: what was tried, what it cost, and whether it checked out.
+
+    ``op_kind`` says what ``ops`` counts. Every generic attack counts group
+    operations on the curve. :func:`mov` works in a finite field instead and
+    counts multiplications in F_p^2, which are much cheaper than a curve
+    addition, so the two counts must not be compared one for one.
+    """
 
     method: str
     k: int | None
@@ -37,15 +49,20 @@ class AttackResult:
     seconds: float
     order_bits: int
     verified: bool
+    op_kind: str = "group"
+
+    @property
+    def op_label(self) -> str:
+        return "group operations" if self.op_kind == "group" else "F_p^2 multiplications"
 
     def __str__(self) -> str:
         if self.k is None:
             return (
-                f"{self.method}: no result after {self.ops} group operations ({self.seconds:.3f}s)"
+                f"{self.method}: no result after {self.ops} {self.op_label} ({self.seconds:.3f}s)"
             )
         status = "verified" if self.verified else "FAILED verification"
         return (
-            f"{self.method}: k = {self.k} in {self.ops} group operations "
+            f"{self.method}: k = {self.k} in {self.ops} {self.op_label} "
             f"({self.seconds:.3f}s, order {self.order_bits} bits, {status})"
         )
 
@@ -59,12 +76,13 @@ def _verify(
     ops: int,
     seconds: float,
     order_bits: int,
+    op_kind: str = "group",
 ) -> AttackResult:
     """Recompute k * P and only report k when it really is the answer."""
     if k is None:
-        return AttackResult(method, None, ops, seconds, order_bits, False)
+        return AttackResult(method, None, ops, seconds, order_bits, False, op_kind)
     ok = curve.mul(k, point, method="double-and-add") == target
-    return AttackResult(method, k if ok else None, ops, seconds, order_bits, ok)
+    return AttackResult(method, k if ok else None, ops, seconds, order_bits, ok, op_kind)
 
 
 def brute_force(
@@ -372,6 +390,73 @@ def pohlig_hellman(
     )
 
 
+def mov(
+    curve: Curve, point: Point, target: Point, n: int, max_ops: int | None = None
+) -> AttackResult:
+    """MOV: carry the problem off the curve and into F_p^2 with a pairing.
+
+    Menezes, Okamoto and Vanstone observed that a bilinear pairing turns a
+    curve discrete logarithm into a field one. With ``e`` bilinear and
+    ``Q = k*P``,
+
+        e(P, Q) = e(P, k*P) = e(P, P)^k
+
+    so recovering k from the two field elements ``e(P, P)`` and ``e(P, Q)``
+    solves the original problem. Both are in the order-n subgroup of F_p^2*.
+
+    The reduction is only useful when the embedding degree is small, because
+    the pairing lives in F_p^k and that field gets astronomically large with k.
+    Supersingular curves over a prime field have k = 2, which is the smallest
+    it can be: the toy curves in this lab are exactly that case. secp256k1 and
+    P-256 are ordinary, with an embedding degree of roughly the size of n
+    itself, so for them the "reduced" problem lives in a field of about 2^65536
+    elements and the reduction is worthless. That is not an accident; it is a
+    requirement that standard curves are checked against.
+
+    What this implementation then does in the field is baby-step giant-step,
+    which is generic and costs sqrt(n) again. So the measured win here is a
+    change of constant, not of exponent: a multiplication in F_p^2 is three
+    multiplications in F_p and no inversion, while a curve addition in affine
+    coordinates needs an inversion. The asymptotic break comes from index
+    calculus in the field, which is sub-exponential and has no analogue on the
+    curve; implementing it is out of scope, and docs/security.md says so.
+    """
+    from .pairing import (
+        ONE,
+        FieldOpCounter,
+        NoPairing,
+        field_dlog,
+        modified_tate_pairing,
+    )
+
+    start = time.perf_counter()
+    order_bits = n.bit_length()
+    if target is None:
+        return AttackResult("mov", 0, 0, time.perf_counter() - start, order_bits, True, "field")
+    if point is None:
+        return AttackResult("mov", None, 0, time.perf_counter() - start, order_bits, False, "field")
+    counter = FieldOpCounter()
+    try:
+        base = modified_tate_pairing(curve, point, point, n, counter)
+        image = modified_tate_pairing(curve, point, target, n, counter)
+    except NoPairing as error:
+        raise ValueError(f"the MOV reduction does not apply to this curve: {error}") from error
+    if base == ONE:
+        raise ValueError("the pairing is degenerate on this point: e(P, P) = 1")
+    k = field_dlog(base, image, n, curve.p, counter, max_ops=max_ops)
+    return _verify(
+        curve,
+        point,
+        target,
+        k,
+        "mov",
+        counter.mults,
+        time.perf_counter() - start,
+        order_bits,
+        op_kind="field",
+    )
+
+
 def solve(
     curve: Curve,
     point: Point,
@@ -386,6 +471,10 @@ def solve(
     "auto" uses Pohlig-Hellman when the order is smooth, baby-step giant-step
     for orders up to 32 bits, and Pollard's rho above that. It refuses anything
     above 44 bits instead of starting a computation that cannot finish.
+
+    "auto" never picks :func:`mov`, even on a curve where it applies: the point
+    of the generic attacks is that they work anywhere, so the default should be
+    one of them. Ask for "mov" by name to see the pairing reduction.
     """
     order = n if n is not None else curve.n
     if order is None:
@@ -416,4 +505,6 @@ def solve(
         return kangaroo(curve, point, target, order, seed=seed, max_ops=max_ops)
     if method == "pohlig-hellman":
         return pohlig_hellman(curve, point, target, order)
+    if method == "mov":
+        return mov(curve, point, target, order)
     raise ValueError(f"unknown attack {method!r}")

@@ -2,7 +2,10 @@
 
 python -m ecdlp curves
 python -m ecdlp mul --curve secp256k1 --k 0x1234 --method wnaf
+python -m ecdlp mul --curve secp256k1 --k 0x1234 --method glv
 python -m ecdlp attack --curve toy-24 --k 12345
+python -m ecdlp attack --curve toy-24 --method mov
+python -m ecdlp pair --curve toy-20
 python -m ecdlp bench --quick
 python -m ecdlp verify --instances 20
 """
@@ -18,6 +21,7 @@ import time
 from .attacks import solve
 from .curves import NAMED, get
 from .encoding import encode_compressed, point_to_hex
+from .glv import NoEndomorphism
 from .scalar_mul import METHODS, FixedBaseTable, OpCounter
 
 
@@ -56,7 +60,10 @@ def cmd_mul(args: argparse.Namespace) -> int:
         table = FixedBaseTable(curve, base, width=args.width)
     counter = OpCounter()
     started = time.perf_counter()
-    result = curve.mul(k, base, method=args.method, table=table, counter=counter)
+    try:
+        result = curve.mul(k, base, method=args.method, table=table, counter=counter)
+    except NoEndomorphism as error:
+        raise SystemExit(f"error: {error}") from error
     elapsed = time.perf_counter() - started
     if args.json:
         print(
@@ -93,7 +100,10 @@ def cmd_attack(args: argparse.Namespace) -> int:
     rng = random.Random(args.seed)
     k = _parse_int(args.k) if args.k else rng.randrange(1, n)
     target = curve.mul(k, curve.g)
-    result = solve(curve, curve.g, target, n, method=args.method, seed=args.seed)
+    try:
+        result = solve(curve, curve.g, target, n, method=args.method, seed=args.seed)
+    except ValueError as error:
+        raise SystemExit(f"error: {error}") from error
     if args.json:
         print(
             json.dumps(
@@ -104,6 +114,7 @@ def cmd_attack(args: argparse.Namespace) -> int:
                     "k": result.k,
                     "true_k": k,
                     "ops": result.ops,
+                    "op_kind": result.op_kind,
                     "seconds": result.seconds,
                     "verified": result.verified,
                 }
@@ -113,6 +124,65 @@ def cmd_attack(args: argparse.Namespace) -> int:
         print(f"{curve.name}: order {result.order_bits} bits, k = {k}")
         print(f"  {result}")
     return 0 if result.k == k else 1
+
+
+def cmd_pair(args: argparse.Namespace) -> int:
+    """Show that the pairing is bilinear, on a curve where one exists."""
+    from .pairing import (
+        FieldOpCounter,
+        NoPairing,
+        modified_tate_pairing,
+        supports_pairing,
+    )
+
+    curve = _curve_from_args(args.curve)
+    if not supports_pairing(curve):
+        raise SystemExit(
+            f"error: {curve.name} is an ordinary curve, so its embedding degree is huge "
+            "and no pairing is computable. Try a toy-N curve."
+        )
+    if curve.g is None or curve.n is None:
+        raise SystemExit("error: this curve has no generator or no known order")
+    rng = random.Random(args.seed)
+    a = _parse_int(args.a) if args.a else rng.randrange(1, curve.n)
+    b = _parse_int(args.b) if args.b else rng.randrange(1, curve.n)
+    counter = FieldOpCounter()
+    try:
+        base = modified_tate_pairing(curve, curve.g, curve.g, curve.n, counter)
+        left = modified_tate_pairing(
+            curve, curve.mul(a, curve.g), curve.mul(b, curve.g), curve.n, counter
+        )
+    except NoPairing as error:
+        raise SystemExit(f"error: {error}") from error
+    right = _pow_fp2(base, a * b % curve.n, curve.p)
+    if args.json:
+        print(
+            json.dumps(
+                {
+                    "curve": curve.name,
+                    "a": a,
+                    "b": b,
+                    "e_P_P": list(base),
+                    "e_aP_bP": list(left),
+                    "bilinear": left == right,
+                    "field_mults": counter.mults,
+                }
+            )
+        )
+        return 0 if left == right else 1
+    print(f"{curve.name}: pairing in F_p^2, subgroup order {curve.n.bit_length()} bits")
+    print(f"  e(P, P)       = {base[0]} + {base[1]}u")
+    print(f"  e({a}P, {b}P) = {left[0]} + {left[1]}u")
+    print(f"  e(P, P)^(ab)  = {right[0]} + {right[1]}u")
+    print(f"  bilinear: {'yes' if left == right else 'NO'}")
+    print(f"  field multiplications: {counter.mults}")
+    return 0 if left == right else 1
+
+
+def _pow_fp2(value, exponent: int, p: int):
+    from .pairing import fp2_pow
+
+    return fp2_pow(value, exponent, p)
 
 
 def cmd_bench(args: argparse.Namespace) -> int:
@@ -154,11 +224,27 @@ def build_parser() -> argparse.ArgumentParser:
     attack.add_argument(
         "--method",
         default="auto",
-        choices=["auto", "brute-force", "bsgs", "pollard-rho", "kangaroo", "pohlig-hellman"],
+        choices=[
+            "auto",
+            "brute-force",
+            "bsgs",
+            "pollard-rho",
+            "kangaroo",
+            "pohlig-hellman",
+            "mov",
+        ],
     )
     attack.add_argument("--seed", type=int, default=0)
     attack.add_argument("--json", action="store_true")
     attack.set_defaults(func=cmd_attack)
+
+    pair = sub.add_parser("pair", help="show that the pairing is bilinear")
+    pair.add_argument("--curve", default="toy-20")
+    pair.add_argument("--a", help="first scalar, decimal or 0x-hex")
+    pair.add_argument("--b", help="second scalar, decimal or 0x-hex")
+    pair.add_argument("--seed", type=int, default=0)
+    pair.add_argument("--json", action="store_true")
+    pair.set_defaults(func=cmd_pair)
 
     bench = sub.add_parser("bench", help="regenerate docs/benchmarks.md")
     bench.add_argument("--quick", action="store_true")

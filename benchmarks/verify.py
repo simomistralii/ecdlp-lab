@@ -18,10 +18,17 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from ecdlp.attacks import bsgs, kangaroo, pohlig_hellman, pollard_rho
+from ecdlp.attacks import bsgs, kangaroo, mov, pohlig_hellman, pollard_rho
 from ecdlp.curves import P256, SECP256K1, smooth_curve, toy_curve
 from ecdlp.encoding import decode, encode_compressed, encode_uncompressed
 from ecdlp.field import is_prime
+from ecdlp.glv import glv_mul, supports_glv
+from ecdlp.pairing import (
+    ONE,
+    fp2_pow,
+    modified_tate_pairing,
+    supports_pairing,
+)
 from ecdlp.scalar_mul import FixedBaseTable, double_and_add, montgomery_ladder, wnaf_mul
 
 GOLDEN = {
@@ -101,6 +108,11 @@ def check_methods(instances: int) -> None:
                 wnaf_mul(curve, k, generator) == expected, f"{curve.name}: wnaf disagrees at k={k}"
             )
             check(table.mul(k) == expected, f"{curve.name}: fixed-base disagrees at k={k}")
+            if supports_glv(curve):
+                check(
+                    glv_mul(curve, k, generator) == expected,
+                    f"{curve.name}: glv disagrees at k={k}",
+                )
 
 
 def check_attacks(instances: int) -> None:
@@ -120,6 +132,13 @@ def check_attacks(instances: int) -> None:
         for name, result in results:
             check(result.k == k, f"{name} failed to recover k at instance {index}")
             check(result.verified or result.k is None, f"{name} returned an unverified key")
+    # The same curve and the same kind of key, recovered through a pairing instead.
+    for index in range(max(3, instances // 10)):
+        k = rng.randrange(1, order)
+        target = curve.mul(k, generator)
+        result = mov(curve, generator, target, order)
+        check(result.k == k, f"mov failed to recover k at instance {index}")
+        check(result.op_kind == "field", "mov reported the wrong kind of operation")
     smooth = smooth_curve(56, seed=5)
     smooth_order = smooth.n
     smooth_generator = smooth.g
@@ -128,6 +147,38 @@ def check_attacks(instances: int) -> None:
     result = pohlig_hellman(smooth, smooth_generator, smooth.mul(k, smooth_generator), smooth_order)
     check(result.k == k, "pohlig-hellman failed on a smooth 56-bit order")
     check(result.ops < 5000, "pohlig-hellman cost more than the smooth order allows")
+
+
+def check_pairing() -> None:
+    """The pairing has to be bilinear and non-degenerate, or MOV proves nothing."""
+    rng = random.Random(606)
+    for bits in (16, 20):
+        curve = toy_curve(bits, seed=11)
+        order = curve.n
+        generator = curve.g
+        assert order is not None and generator is not None
+        check(supports_pairing(curve), f"toy-{bits}: the pairing should apply")
+        base = modified_tate_pairing(curve, generator, generator, order)
+        check(base != ONE, f"toy-{bits}: the pairing is degenerate on the generator")
+        check(
+            fp2_pow(base, order, curve.p) == ONE,
+            f"toy-{bits}: the pairing value is not in the order-n subgroup",
+        )
+        for _ in range(3):
+            a = rng.randrange(1, order)
+            b = rng.randrange(1, order)
+            left = modified_tate_pairing(
+                curve, curve.mul(a, generator), curve.mul(b, generator), order
+            )
+            check(
+                left == fp2_pow(base, a * b % order, curve.p),
+                f"toy-{bits}: the pairing is not bilinear at a={a}, b={b}",
+            )
+    for ordinary in (SECP256K1, P256):
+        check(
+            not supports_pairing(ordinary),
+            f"{ordinary.name}: an ordinary curve must not claim a computable pairing",
+        )
 
 
 def check_encoding(instances: int) -> None:
@@ -150,9 +201,18 @@ def check_cli() -> None:
 
     check(cli_main(["mul", "--curve", "secp256k1", "--k", "0x2", "--json"]) == 0, "cli: mul failed")
     check(
+        cli_main(["mul", "--curve", "secp256k1", "--k", "0x2", "--method", "glv", "--json"]) == 0,
+        "cli: glv mul failed",
+    )
+    check(
         cli_main(["attack", "--curve", "toy-16", "--k", "1234", "--json"]) == 0,
         "cli: attack failed",
     )
+    check(
+        cli_main(["attack", "--curve", "toy-16", "--k", "1234", "--method", "mov", "--json"]) == 0,
+        "cli: mov attack failed",
+    )
+    check(cli_main(["pair", "--curve", "toy-16", "--json"]) == 0, "cli: pair failed")
 
 
 def main(instances: int = 50) -> int:
@@ -160,6 +220,7 @@ def main(instances: int = 50) -> int:
     check_curves()
     check_methods(instances)
     check_attacks(max(3, instances // 10))
+    check_pairing()
     check_encoding(instances)
     check_cli()
     if failures:
@@ -168,8 +229,8 @@ def main(instances: int = 50) -> int:
             print(f"  - {message}")
         return 1
     print(
-        "all checks passed: curve parameters, golden vectors, four scalar multiplication "
-        "algorithms, four attacks, SEC 1 encoding, CLI"
+        "all checks passed: curve parameters, golden vectors, five scalar multiplication "
+        "algorithms, five attacks, pairing bilinearity, SEC 1 encoding, CLI"
     )
     return 0
 

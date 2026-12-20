@@ -12,8 +12,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - run: pip install pytest pytest-cov hypothesis ruff mypy build twine
-      - run: pip install -e .
+          cache: pip
+      - run: pip install -e ".[dev]"
       - run: ruff check ecdlp tests benchmarks examples
       - run: ruff format --check ecdlp tests benchmarks examples
       - run: mypy ecdlp

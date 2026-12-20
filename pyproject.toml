@@ -4,13 +4,22 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ecdlp-lab"
-version = "0.1.0"
+version = "0.2.0"
 description = "A small, tested lab for elliptic curve scalar multiplication (Q = k*P) and the discrete logarithm problem, with measured attacks at toy key sizes."
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}
 authors = [{name = "Simo Ka"}]
-keywords = ["elliptic curves", "ecdlp", "cryptography", "scalar multiplication", "benchmarks", "education"]
+keywords = [
+  "elliptic curves",
+  "ecdlp",
+  "cryptography",
+  "scalar multiplication",
+  "pairings",
+  "glv",
+  "benchmarks",
+  "education",
+]
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Intended Audience :: Education",
@@ -27,11 +36,14 @@ classifiers = [
 
 [project.urls]
 Homepage = "https://github.com/simomistralii/ecdlp-lab"
+Documentation = "https://github.com/simomistralii/ecdlp-lab#readme"
+Issues = "https://github.com/simomistralii/ecdlp-lab/issues"
 Repository = "https://github.com/simomistralii/ecdlp-lab"
 Changelog = "https://github.com/simomistralii/ecdlp-lab/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 dev = ["pytest", "pytest-cov", "hypothesis", "ruff", "mypy", "build", "twine"]
+docs = ["mkdocs", "mkdocs-material", "pymdown-extensions"]
 
 [project.scripts]
 ecdlp = "ecdlp.cli:main"
@@ -53,3 +65,14 @@ target-version = "py310"
 [tool.mypy]
 python_version = "3.10"
 files = ["ecdlp"]
+
+[tool.coverage.run]
+branch = true
+source = ["ecdlp"]
+
+[tool.coverage.report]
+exclude_lines = [
+  "pragma: no cover",
+  "if TYPE_CHECKING:",
+  "raise AssertionError",
+]

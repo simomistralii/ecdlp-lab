@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="460" viewBox="0 0 920 460" role="img" aria-label="Measured attack cost against subgroup size, with the 2^128 wall">
+<style>text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}</style>
+<rect width="920" height="460" fill="none"/>
+<text x="70" y="26" font-size="17" font-weight="600" fill="#e6edf3">Cost of the best generic attack, measured and extrapolated</text>
+<text x="70" y="44" font-size="12" fill="#8b949e">Points are measured in this lab. The line is sqrt(n). Both axes are exact powers of two, so the curve of doom is straight.</text>
+<rect x="70.0" y="271.5" width="814.0" height="126.5" fill="#3fb950" opacity="0.07"/>
+<text x="876.0" y="264.5" font-size="11" text-anchor="end" fill="#8b949e">2^50 operations: reachable by a very large, very patient attacker</text>
+<line x1="70" y1="398.0" x2="884.0" y2="398.0" stroke="#30363d" stroke-width="1"/>
+<text x="60" y="402.0" font-size="11" text-anchor="end" fill="#8b949e">2^0</text>
+<line x1="70" y1="357.5" x2="884.0" y2="357.5" stroke="#30363d" stroke-width="1"/>
+<text x="60" y="361.5" font-size="11" text-anchor="end" fill="#8b949e">2^16</text>
+<line x1="70" y1="317.1" x2="884.0" y2="317.1" stroke="#30363d" stroke-width="1"/>
+<text x="60" y="321.1" font-size="11" text-anchor="end" fill="#8b949e">2^32</text>
+<line x1="70" y1="276.6" x2="884.0" y2="276.6" stroke="#30363d" stroke-width="1"/>
+<text x="60" y="280.6" font-size="11" text-anchor="end" fill="#8b949e">2^48</text>
+<line x1="70" y1="236.1" x2="884.0" y2="236.1" stroke="#30363d" stroke-width="1"/>
+<text x="60" y="240.1" font-size="11" text-anchor="end" fill="#8b949e">2^64</text>
+<line x1="70" y1="195.6" x2="884.0" y2="195.6" stroke="#30363d" stroke-width="1"/>
+<text x="60" y="199.6" font-size="11" text-anchor="end" fill="#8b949e">2^80</text>
+<line x1="70" y1="155.2" x2="884.0" y2="155.2" stroke="#30363d" stroke-width="1"/>
+<text x="60" y="159.2" font-size="11" text-anchor="end" fill="#8b949e">2^96</text>
+<line x1="70" y1="114.7" x2="884.0" y2="114.7" stroke="#30363d" stroke-width="1"/>
+<text x="60" y="118.7" font-size="11" text-anchor="end" fill="#8b949e">2^112</text>
+<line x1="70" y1="74.2" x2="884.0" y2="74.2" stroke="#30363d" stroke-width="1"/>
+<text x="60" y="78.2" font-size="11" text-anchor="end" fill="#8b949e">2^128</text>
+<text x="70.0" y="418.0" font-size="11" text-anchor="middle" fill="#8b949e">0</text>
+<text x="168.7" y="418.0" font-size="11" text-anchor="middle" fill="#8b949e">32</text>
+<text x="267.3" y="418.0" font-size="11" text-anchor="middle" fill="#8b949e">64</text>
+<text x="366.0" y="418.0" font-size="11" text-anchor="middle" fill="#8b949e">96</text>
+<text x="464.7" y="418.0" font-size="11" text-anchor="middle" fill="#8b949e">128</text>
+<text x="563.3" y="418.0" font-size="11" text-anchor="middle" fill="#8b949e">160</text>
+<text x="662.0" y="418.0" font-size="11" text-anchor="middle" fill="#8b949e">192</text>
+<text x="760.7" y="418.0" font-size="11" text-anchor="middle" fill="#8b949e">224</text>
+<text x="859.3" y="418.0" font-size="11" text-anchor="middle" fill="#8b949e">256</text>
+<line x1="70" y1="398.0" x2="884.0" y2="398.0" stroke="#8b949e" stroke-width="1.5"/>
+<line x1="70" y1="398.0" x2="70" y2="48" stroke="#8b949e" stroke-width="1.5"/>
+<text x="477.0" y="444.0" font-size="12" text-anchor="middle" fill="#e6edf3">bits in the order of the base point</text>
+<text transform="translate(18,226.0) rotate(-90)" font-size="12" text-anchor="middle" fill="#e6edf3">group operations</text>
+<line x1="70.0" y1="398.0" x2="884.0" y2="64.1" stroke="#d2a8ff" stroke-width="2" stroke-dasharray="7 5"/>
+<line x1="859.3" y1="398.0" x2="859.3" y2="74.2" stroke="#ff7b72" stroke-width="2"/>
+<circle cx="859.3" cy="74.2" r="5" fill="#ff7b72"/>
+<text x="849.3" y="78.2" font-size="12" font-weight="600" text-anchor="end" fill="#ff7b72">secp256k1 and P-256: 2^128, about 10^25 years</text>
+<path d="M119.3,376.4 L131.7,371.9 L144.0,364.7 L156.3,358.9 L168.7,354.5" fill="none" stroke="#58a6ff" stroke-width="2.5"/>
+<circle cx="119.3" cy="376.4" r="3.5" fill="#58a6ff"/>
+<circle cx="131.7" cy="371.9" r="3.5" fill="#58a6ff"/>
+<circle cx="144.0" cy="364.7" r="3.5" fill="#58a6ff"/>
+<circle cx="156.3" cy="358.9" r="3.5" fill="#58a6ff"/>
+<circle cx="168.7" cy="354.5" r="3.5" fill="#58a6ff"/>
+<line x1="674.0" y1="70.0" x2="698.0" y2="70.0" stroke="#58a6ff" stroke-width="2.5"/>
+<text x="704.0" y="74.0" font-size="12" fill="#e6edf3">Pollard rho</text>
+<path d="M119.3,377.5 L131.7,372.0 L144.0,368.0 L156.3,361.1 L168.7,356.4" fill="none" stroke="#3fb950" stroke-width="2.5"/>
+<circle cx="119.3" cy="377.5" r="3.5" fill="#3fb950"/>
+<circle cx="131.7" cy="372.0" r="3.5" fill="#3fb950"/>
+<circle cx="144.0" cy="368.0" r="3.5" fill="#3fb950"/>
+<circle cx="156.3" cy="361.1" r="3.5" fill="#3fb950"/>
+<circle cx="168.7" cy="356.4" r="3.5" fill="#3fb950"/>
+<line x1="674.0" y1="89.0" x2="698.0" y2="89.0" stroke="#3fb950" stroke-width="2.5"/>
+<text x="704.0" y="93.0" font-size="12" fill="#e6edf3">baby-step giant-step</text>
+<path d="M119.3,375.8 L131.7,371.2 L144.0,365.6 L156.3,361.6 L168.7,355.0" fill="none" stroke="#f0883e" stroke-width="2.5"/>
+<circle cx="119.3" cy="375.8" r="3.5" fill="#f0883e"/>
+<circle cx="131.7" cy="371.2" r="3.5" fill="#f0883e"/>
+<circle cx="144.0" cy="365.6" r="3.5" fill="#f0883e"/>
+<circle cx="156.3" cy="361.6" r="3.5" fill="#f0883e"/>
+<circle cx="168.7" cy="355.0" r="3.5" fill="#f0883e"/>
+<line x1="674.0" y1="108.0" x2="698.0" y2="108.0" stroke="#f0883e" stroke-width="2.5"/>
+<text x="704.0" y="112.0" font-size="12" fill="#e6edf3">kangaroo</text>
+<line x1="674.0" y1="127.0" x2="698.0" y2="127.0" stroke="#d2a8ff" stroke-width="2" stroke-dasharray="7 5"/>
+<text x="704.0" y="131.0" font-size="12" fill="#e6edf3">sqrt(n), the theory</text>
+</svg>

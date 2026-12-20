@@ -7,8 +7,7 @@ Thanks for helping improve ecdlp-lab. Changes that make the arithmetic, the expl
 Use Python 3.10 or newer. Install the development tools, then run the same checks GitHub Actions runs:
 
 ```bash
-pip install pytest pytest-cov hypothesis ruff mypy build twine
-pip install -e .
+pip install -e ".[dev]"      # or: make install
 ruff check ecdlp tests benchmarks examples
 ruff format --check ecdlp tests benchmarks examples
 mypy ecdlp
@@ -19,7 +18,18 @@ python -m build
 python -m twine check dist/*
 ```
 
-CI runs these on Python 3.10, 3.11, 3.12 and 3.13. The workflow is `.github/workflows/ci.yml`.
+`make all` runs the lint, type, test and verifier steps in one command, and `make bench`
+regenerates the benchmarks and the README charts. CI runs the same steps on Python 3.10,
+3.11, 3.12 and 3.13, and adds CodeQL and a strict documentation build. The workflows are
+in `.github/workflows/`. A devcontainer is included, so "Open in a codespace" gives a
+working checkout with the tools installed.
+
+To build the documentation site locally:
+
+```bash
+pip install -e ".[docs]"
+mkdocs serve
+```
 
 ## What a good change looks like
 
@@ -39,7 +49,14 @@ Type annotations on public functions, short docstrings that say what the functio
 
 ## Good first issues
 
-The issue tracker labels them `good first issue`. They are scoped to one file and come with the test that should pass when they are done: secp384r1 parameters, a GLV endomorphism for secp256k1, Edwards curve support, a `--json` flag on a CLI command, and a notebook version of the examples.
+The issue tracker labels them `good first issue`. They are scoped to one file and come
+with the test that should pass when they are done: secp384r1 parameters, Edwards and
+Montgomery curve forms, the SSSA attack on anomalous curves where #E = p, Frey-Ruck as
+the Tate-pairing sibling of MOV, parallel Pollard rho with distinguished points, and a
+notebook version of the examples.
+
+Two that are done and can be read as worked examples: the GLV endomorphism in
+`ecdlp/glv.py`, and the pairing and MOV reduction in `ecdlp/pairing.py`.
 
 ## License
 

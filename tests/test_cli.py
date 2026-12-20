@@ -39,5 +39,36 @@ def test_attack_command(capsys):
 
 
 def test_attack_refuses_a_256_bit_curve():
-    with pytest.raises(ValueError):
+    """The refusal reaches the user as a message, not as a traceback."""
+    with pytest.raises(SystemExit, match="will not attempt"):
         main(["attack", "--curve", "secp256k1", "--k", "1"])
+
+
+def test_mul_with_glv(capsys):
+    assert main(["mul", "--curve", "secp256k1", "--k", "0x1234", "--method", "glv"]) == 0
+    assert "glv" in capsys.readouterr().out
+
+
+def test_mul_with_glv_refuses_a_curve_without_an_endomorphism():
+    with pytest.raises(SystemExit, match="a = 0"):
+        main(["mul", "--curve", "P-256", "--k", "0x1234", "--method", "glv"])
+
+
+def test_attack_with_mov(capsys):
+    assert main(["attack", "--curve", "toy-16", "--k", "4242", "--method", "mov"]) == 0
+    assert "mov" in capsys.readouterr().out
+
+
+def test_attack_with_mov_refuses_an_ordinary_curve():
+    with pytest.raises(SystemExit, match="does not apply"):
+        main(["attack", "--curve", "secp256k1", "--k", "1", "--method", "mov"])
+
+
+def test_pair_shows_bilinearity(capsys):
+    assert main(["pair", "--curve", "toy-16", "--a", "3", "--b", "5"]) == 0
+    assert "bilinear: yes" in capsys.readouterr().out
+
+
+def test_pair_refuses_an_ordinary_curve():
+    with pytest.raises(SystemExit, match="ordinary curve"):
+        main(["pair", "--curve", "secp256k1"])

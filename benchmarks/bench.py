@@ -17,7 +17,7 @@ import statistics
 import sys
 import time
 from collections.abc import Sequence
-from datetime import date
+from datetime import datetime, timezone
 from functools import partial
 from pathlib import Path
 
@@ -25,9 +25,11 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from ecdlp.attacks import bsgs, kangaroo, pohlig_hellman, pollard_rho
+from ecdlp.attacks import bsgs, kangaroo, mov, pohlig_hellman, pollard_rho
+from ecdlp.chart import write_charts, write_hero
 from ecdlp.curves import P256, SECP256K1, smooth_curve, toy_curve
 from ecdlp.field import factorize, isqrt
+from ecdlp.glv import get_endomorphism, supports_glv
 from ecdlp.scalar_mul import FixedBaseTable, OpCounter
 
 MARKER_START = "<!-- bench:start -->"
@@ -63,7 +65,13 @@ def scalar_multiplication_rows(repeats: int) -> list[tuple[str, str, int, float]
         order = order_of(curve)
         generator = generator_of(curve)
         label = str(curve.name)
-        for method in ("double-and-add", "ladder", "wnaf"):
+        methods = ["double-and-add", "ladder", "wnaf"]
+        if supports_glv(curve):
+            # Warm the endomorphism cache: finding it costs one multiplication,
+            # once per process, and it is not part of the per-call cost.
+            get_endomorphism(curve)
+            methods.append("glv")
+        for method in methods:
             k = rng.randrange(1, order)
             counter = OpCounter()
             curve.mul(k, generator, method=method, counter=counter)
@@ -120,6 +128,45 @@ def attack_rows(bits_list: Sequence[int], keys: int) -> list[tuple[int, str, int
     return rows
 
 
+def pairing_rows(bits_list: Sequence[int], keys: int) -> list[tuple[int, int, float, int, float]]:
+    """(order bits, bsgs ops, bsgs seconds, mov field mults, mov seconds).
+
+    The two counts are not the same unit: baby-step giant-step counts group
+    operations on the curve, MOV counts multiplications in F_p^2. The seconds
+    are the comparable column.
+    """
+    rows = []
+    for bits in bits_list:
+        curve = toy_curve(bits, seed=11)
+        order = order_of(curve)
+        generator = generator_of(curve)
+        generic_ops: list[int] = []
+        generic_times: list[float] = []
+        pairing_ops: list[int] = []
+        pairing_times: list[float] = []
+        for index in range(keys):
+            k = random.Random(bits * 977 + index).randrange(1, order)
+            target = curve.mul(k, generator)
+            generic = bsgs(curve, generator, target, order)
+            reduced = mov(curve, generator, target, order)
+            if generic.k != k or reduced.k != k:
+                raise SystemExit(f"the pairing comparison failed at {bits} bits")
+            generic_ops.append(generic.ops)
+            generic_times.append(generic.seconds)
+            pairing_ops.append(reduced.ops)
+            pairing_times.append(reduced.seconds)
+        rows.append(
+            (
+                bits,
+                int(statistics.mean(generic_ops)),
+                statistics.mean(generic_times),
+                int(statistics.mean(pairing_ops)),
+                statistics.mean(pairing_times),
+            )
+        )
+    return rows
+
+
 def smooth_rows(bits_list: Sequence[int]) -> list[tuple[int, int, int, float]]:
     """(order bits, largest prime factor, group operations, seconds)."""
     rows = []
@@ -148,7 +195,10 @@ def render(quick: bool) -> str:
     scalar = scalar_multiplication_rows(repeats)
     builds = table_build_rows()
     attacks = attack_rows(bits_list, keys)
+    pairings = pairing_rows(bits_list, keys)
     smooth = smooth_rows(smooth_bits)
+    write_charts(attacks, ROOT / "docs" / "assets")
+    write_hero(ROOT / "docs" / "assets")
 
     machine = f"{platform.platform()}, {platform.machine()}, Python {platform.python_version()}"
     lines: list[str] = []
@@ -156,7 +206,7 @@ def render(quick: bool) -> str:
     add("# Benchmarks")
     add("")
     add(
-        f"Generated on {date.today().isoformat()} by `python benchmarks/bench.py`. "
+        f"Generated on {datetime.now(tz=timezone.utc).date().isoformat()} by `python benchmarks/bench.py`. "
         "This file is written by that script; do not edit it by hand."
     )
     add("")
@@ -204,6 +254,37 @@ def render(quick: bool) -> str:
         "The measured counts track sqrt(n) with a small constant, which is what the theory "
         "says: doubling the key size roughly doubles the attack cost in bits, and squares it "
         "in operations."
+    )
+    add("")
+    add("## The same key, attacked through a pairing")
+    add("")
+    add(
+        "The toy curves are supersingular, so they have an embedding degree of 2 and the MOV "
+        "reduction applies: a bilinear pairing carries the problem into F_p^2, where this lab "
+        "then runs baby-step giant-step on the field instead of the curve. The two operation "
+        "columns are different units - curve group operations against F_p^2 multiplications - "
+        "so the seconds are the column to compare."
+    )
+    add("")
+    add(
+        "| Order bits | Curve: group operations | Curve: seconds | Pairing: F_p^2 multiplications | Pairing: seconds | Speedup |"
+    )
+    add("| ---: | ---: | ---: | ---: | ---: | ---: |")
+    for bits, generic_ops, generic_seconds, pairing_ops, pairing_seconds in pairings:
+        speedup = generic_seconds / pairing_seconds if pairing_seconds else float("inf")
+        add(
+            f"| {bits} | {generic_ops:,} | {generic_seconds:.4f} | {pairing_ops:,} "
+            f"| {pairing_seconds:.4f} | {speedup:.1f}x |"
+        )
+    add("")
+    add(
+        "The exponent does not change here, because the field step implemented is still a "
+        "generic square-root method; what changes is the cost of one operation. The real break "
+        "is index calculus in the field, which is sub-exponential and has no analogue on the "
+        "curve, and which this lab does not implement. secp256k1 and P-256 are ordinary curves "
+        "with an embedding degree about the size of n, so for them the reduced problem lives in "
+        "a field far too large to write down, and the reduction is worthless. That property is "
+        "checked when a standard curve is chosen."
     )
     add("")
     add("## Why 256 bits is out of reach")

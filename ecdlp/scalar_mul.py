@@ -364,6 +364,10 @@ def mul(
         return montgomery_ladder(curve, k, point, counter)
     if method == "wnaf":
         return wnaf_mul(curve, k, point, counter=counter)
+    if method == "glv":
+        from .glv import glv_mul
+
+        return glv_mul(curve, k, point, counter=counter)
     if method == "fixed-base":
         if table is None:
             raise ValueError("the fixed-base method needs a FixedBaseTable")
@@ -373,4 +377,4 @@ def mul(
     raise ValueError(f"unknown scalar multiplication method: {method}")
 
 
-METHODS = ("double-and-add", "ladder", "wnaf", "fixed-base")
+METHODS = ("double-and-add", "ladder", "wnaf", "glv", "fixed-base")

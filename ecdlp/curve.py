@@ -135,8 +135,9 @@ class Curve:
         Passing ``None`` explicitly means the point at infinity, not the
         generator, which is why the default is a sentinel rather than None.
 
-        ``method`` is one of "double-and-add", "ladder", "wnaf", "fixed-base"
-        or "naive". "fixed-base" needs a ``FixedBaseTable`` built for this point.
+        ``method`` is one of "double-and-add", "ladder", "wnaf", "glv",
+        "fixed-base" or "naive". "fixed-base" needs a ``FixedBaseTable`` built
+        for this point, and "glv" needs a curve with an endomorphism.
         """
         from .scalar_mul import mul as _mul
 
