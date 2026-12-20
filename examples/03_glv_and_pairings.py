@@ -97,15 +97,16 @@ print(f"  e({a}P, {b}P) == e(P, P)^(ab): {left == right}")
 
 print()
 print("MOV: the same key, recovered on the curve and in the field")
-# The toy order is a 20-bit prime, so reduce the key into [0, n) first.
-secret = 876543 % toy_order
-target = curve.mul(secret, toy_generator)
+# A published demo key: the whole point is to print it and then recover it
+# twice. The toy order is a 20-bit prime, so reduce the key into [0, n) first.
+toy_key = 876543 % toy_order
+target = curve.mul(toy_key, toy_generator)
 
 generic = bsgs(curve, toy_generator, target, toy_order)
 reduced = mov(curve, toy_generator, target, toy_order)
 print(f"  on the curve: {generic}")
 print(f"  in the field: {reduced}")
-print(f"  both found k = {secret}: {generic.k == reduced.k == secret}")
+print(f"  both found k = {toy_key}: {generic.k == reduced.k == toy_key}")
 print()
 print("  The operation counts are different units: group operations on the curve")
 print("  against multiplications in F_p^2. The exponent is the same, because the")
