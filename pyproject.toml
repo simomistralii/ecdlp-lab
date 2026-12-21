@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ecdlp-lab"
-version = "0.3.0"
+version = "0.4.0"
 description = "A small, tested lab for elliptic curve scalar multiplication (Q = k*P) and the discrete logarithm problem, with measured attacks at toy key sizes."
 readme = "README.md"
 requires-python = ">=3.10"

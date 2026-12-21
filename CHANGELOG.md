@@ -2,10 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [semantic versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.4.0] - 2026-12-21
 
 ### Added
 
+- `--json` output for `ecdlp curves`, `ecdlp bench` and `ecdlp verify`, so their results can be consumed by scripts instead of parsed from text. Contributed by @codewithshreyasshetty in #6.
 - End-to-end tests (`tests/test_e2e.py`) that run `python -m ecdlp` and the `ecdlp` console script as separate processes from outside the repository: every multiplication method, every attack, the pairing, the verifier, the benchmark generator (on a copy, so the real `docs/` are never touched), every documented README example, and a table of bad inputs that must end in one `error:` line rather than a traceback. CI now also installs the built wheel in a clean environment and runs the CLI from it.
 
 ### Fixed
