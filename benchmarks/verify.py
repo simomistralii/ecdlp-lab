@@ -10,6 +10,9 @@ not check out, or an encoding round trip breaks. CI runs it.
 from __future__ import annotations
 
 import argparse
+import contextlib
+import io
+import json
 import random
 import sys
 from pathlib import Path
@@ -246,42 +249,49 @@ def check_estimate() -> None:
     check(estimate(anomalous).verdict == "broken", "an anomalous curve should be broken")
 
 
-def check_cli() -> None:
+def check_cli(json_output: bool = False) -> None:
     from ecdlp.cli import main as cli_main
 
-    check(cli_main(["mul", "--curve", "secp256k1", "--k", "0x2", "--json"]) == 0, "cli: mul failed")
-    check(
-        cli_main(["mul", "--curve", "secp256k1", "--k", "0x2", "--method", "glv", "--json"]) == 0,
-        "cli: glv mul failed",
-    )
-    check(
-        cli_main(["attack", "--curve", "toy-16", "--k", "1234", "--json"]) == 0,
-        "cli: attack failed",
-    )
-    check(
-        cli_main(["attack", "--curve", "toy-16", "--k", "1234", "--method", "mov", "--json"]) == 0,
-        "cli: mov attack failed",
-    )
-    check(cli_main(["pair", "--curve", "toy-16", "--json"]) == 0, "cli: pair failed")
-    check(cli_main(["estimate", "--curve", "secp256k1"]) == 0, "cli: estimate failed")
-    check(
-        cli_main(["estimate", "--curve", "toy-24"]) == 1,
-        "cli: estimate should exit 1 for a broken curve",
-    )
+    sink = io.StringIO() if json_output else sys.stdout
+    with contextlib.redirect_stdout(sink):
+        mul_ok = cli_main(["mul", "--curve", "secp256k1", "--k", "0x2", "--json"]) == 0
+        glv_ok = (
+            cli_main(["mul", "--curve", "secp256k1", "--k", "0x2", "--method", "glv", "--json"])
+            == 0
+        )
+        attack_ok = cli_main(["attack", "--curve", "toy-16", "--k", "1234", "--json"]) == 0
+        mov_ok = (
+            cli_main(["attack", "--curve", "toy-16", "--k", "1234", "--method", "mov", "--json"])
+            == 0
+        )
+        pair_ok = cli_main(["pair", "--curve", "toy-16", "--json"]) == 0
+        estimate_ok = cli_main(["estimate", "--curve", "secp256k1"]) == 0
+        estimate_broken_ok = cli_main(["estimate", "--curve", "toy-24"]) == 1
+    check(mul_ok, "cli: mul failed")
+    check(glv_ok, "cli: glv mul failed")
+    check(attack_ok, "cli: attack failed")
+    check(mov_ok, "cli: mov attack failed")
+    check(pair_ok, "cli: pair failed")
+    check(estimate_ok, "cli: estimate failed")
+    check(estimate_broken_ok, "cli: estimate should exit 1 for a broken curve")
 
 
-def main(instances: int = 50) -> int:
+def main(instances: int = 50, json_output: bool = False) -> int:
     # Start clean, so a second run in the same process cannot report the first
     # run's failures, or pass because an earlier run left the list empty.
     failures.clear()
-    print(f"verifying with {instances} instances per check")
+    if not json_output:
+        print(f"verifying with {instances} instances per check")
     check_curves()
     check_methods(instances)
     check_attacks(max(3, instances // 10))
     check_pairing()
     check_encoding(instances)
     check_estimate()
-    check_cli()
+    check_cli(json_output)
+    if json_output:
+        print(json.dumps({"ok": not failures, "failures": failures}))
+        return 1 if failures else 0
     if failures:
         print(f"FAILED with {len(failures)} problem(s):")
         for message in failures[:20]:
@@ -298,5 +308,6 @@ def main(instances: int = 50) -> int:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Cross-check the lab")
     parser.add_argument("--instances", type=int, default=50)
+    parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
-    raise SystemExit(main(instances=args.instances))
+    raise SystemExit(main(instances=args.instances, json_output=args.json))

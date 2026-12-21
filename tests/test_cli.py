@@ -124,3 +124,41 @@ def test_verify_and_bench_explain_a_missing_checkout(monkeypatch):
 def test_verify_runs_in_process(capsys):
     assert main(["verify", "--instances", "2"]) == 0
     assert "all checks passed" in capsys.readouterr().out
+
+
+def test_curves_command_json(capsys):
+    assert main(["curves", "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    by_name = {row["name"]: row for row in payload}
+    assert by_name["secp256k1"]["field_bits"] == 256
+    assert by_name["secp256k1"]["order_bits"] == 256
+    assert by_name["P-256"]["field_bits"] == 256
+
+
+def test_verify_command_json(capsys):
+    assert main(["verify", "--instances", "1", "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload == {"ok": True, "failures": []}
+
+
+def test_bench_command_json(capsys, monkeypatch):
+    from benchmarks import bench
+
+    monkeypatch.setattr(
+        bench,
+        "collect_rows",
+        lambda quick: {
+            "scalar_multiplication": [
+                {"curve": "secp256k1", "method": "wnaf", "operations": 301, "seconds": 0.001}
+            ],
+            "table_builds": [],
+            "attacks": [],
+            "pairings": [],
+            "smooth_orders": [],
+            "repeats": 3,
+        },
+    )
+    assert bench.main(quick=True, json_output=True) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["scalar_multiplication"][0]["method"] == "wnaf"
+    assert payload["repeats"] == 3
